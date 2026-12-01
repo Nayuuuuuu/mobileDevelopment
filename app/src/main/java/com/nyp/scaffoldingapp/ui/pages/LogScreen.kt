@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nyp.scaffoldingapp.ui.exercises.ExercisesViewModel
 import com.nyp.scaffoldingapp.ui.log.LogViewModel
 import com.nyp.scaffoldingapp.ui.log.WorkoutLog
 import com.nyp.scaffoldingapp.ui.log.formatWeight
@@ -75,8 +76,8 @@ fun LogScreen(
     modifier: Modifier = Modifier,
     isLoggedIn: Boolean = true,
     onLoginClick: () -> Unit = {},
-    exerciseNames: List<String> = emptyList(),
-    viewModel: LogViewModel = viewModel()
+    viewModel: LogViewModel = viewModel(),
+    exercisesViewModel: ExercisesViewModel = viewModel()
 ) {
     if (!isLoggedIn) {
         GuestLogPrompt(modifier, onLoginClick)
@@ -86,6 +87,7 @@ fun LogScreen(
     val form by viewModel.form.collectAsState()
     val history by viewModel.history.collectAsState()
     val previousBest by viewModel.previousBest.collectAsState()
+    val exerciseNames by exercisesViewModel.allExerciseNames.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
