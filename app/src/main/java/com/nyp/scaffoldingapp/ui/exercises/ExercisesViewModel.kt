@@ -62,6 +62,10 @@ class ExercisesViewModel(application: Application) : AndroidViewModel(applicatio
         .map { list -> list.map { it.name }.distinct().sorted() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val muscleMap: StateFlow<Map<String, List<String>>> = repository.exercises
+        .map { list -> list.associate { it.name.trim().lowercase() to it.primaryMuscles } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     private var refreshJob: Job? = null
 
     init {

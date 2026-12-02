@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -35,6 +38,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -58,6 +62,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nyp.scaffoldingapp.ui.exercises.ExercisesViewModel
 import com.nyp.scaffoldingapp.ui.log.LogViewModel
+import com.nyp.scaffoldingapp.ui.log.MuscleRecovery
+import com.nyp.scaffoldingapp.ui.log.RecoveryStatus
+import com.nyp.scaffoldingapp.ui.log.computeRecovery
+import com.nyp.scaffoldingapp.ui.log.formatAgo
 import com.nyp.scaffoldingapp.ui.log.WorkoutLog
 import com.nyp.scaffoldingapp.ui.log.formatWeight
 import kotlinx.coroutines.launch
@@ -88,6 +96,7 @@ fun LogScreen(
     val history by viewModel.history.collectAsState()
     val previousBest by viewModel.previousBest.collectAsState()
     val exerciseNames by exercisesViewModel.allExerciseNames.collectAsState()
+    val muscleMap by exercisesViewModel.muscleMap.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -168,6 +177,9 @@ fun LogScreen(
 
             // ---- Rest timer --------------------------------------------
             item { RestTimerCard() }
+
+            // ---- Plan your day (recovery map) -------------------------
+            item { RecoveryMapCard(history, muscleMap) }
 
             // ---- History -----------------------------------------------
             item {
@@ -310,6 +322,115 @@ private fun ExerciseDropdown(
                 )
             }
         }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// "Plan your day" recovery map
+// -----------------------------------------------------------------------------
+
+private val TileInk = Color(0xFF1B1B1B)
+
+private fun recoveryColor(status: RecoveryStatus): Color = when (status) {
+    RecoveryStatus.READY -> Color(0xFFC8E6C9)
+    RecoveryStatus.ALMOST -> Color(0xFFFFE0B2)
+    RecoveryStatus.RECOVERING -> Color(0xFFFFCDD2)
+}
+
+private fun String.capitalised() = replaceFirstChar { it.uppercase() }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RecoveryMapCard(
+    history: List<WorkoutLog>,
+    muscleMap: Map<String, List<String>>
+) {
+    val now = remember(history) { System.currentTimeMillis() }
+    val recovery = remember(history, muscleMap) { computeRecovery(history, muscleMap, now) }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Plan your day", style = MaterialTheme.typography.titleLarge)
+
+            if (recovery.isEmpty()) {
+                Text(
+                    "Open the Exercises tab to load exercises, then your recovery map will appear here.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                val suggestions = recovery
+                    .filter { it.status == RecoveryStatus.READY }
+                    .sortedBy { it.lastTrained ?: 0L }   // never trained, then longest rested
+                    .take(3)
+
+                Text(
+                    text = if (suggestions.isEmpty()) {
+                        "Everything is still recovering. Consider a rest day."
+                    } else {
+                        "Suggested today: " + suggestions.joinToString { it.muscle.capitalised() }
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    recovery.forEach { RecoveryTile(it, now) }
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    LegendItem(RecoveryStatus.READY, "Ready (48h+)")
+                    LegendItem(RecoveryStatus.ALMOST, "Almost (24-48h)")
+                    LegendItem(RecoveryStatus.RECOVERING, "Recovering (<24h)")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecoveryTile(item: MuscleRecovery, now: Long) {
+    Surface(
+        color = recoveryColor(item.status),
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(
+                item.muscle.capitalised(),
+                style = MaterialTheme.typography.labelLarge,
+                color = TileInk
+            )
+            Text(
+                item.lastTrained?.let { formatAgo(it, now) } ?: "Not trained yet",
+                style = MaterialTheme.typography.bodySmall,
+                color = TileInk
+            )
+        }
+    }
+}
+
+@Composable
+private fun LegendItem(status: RecoveryStatus, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(10.dp)
+                .background(recoveryColor(status), CircleShape)
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(start = 4.dp)
+        )
     }
 }
 
