@@ -61,7 +61,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nyp.scaffoldingapp.ui.exercises.ExercisesViewModel
+import com.nyp.scaffoldingapp.ui.log.LogKind
 import com.nyp.scaffoldingapp.ui.log.LogViewModel
+import com.nyp.scaffoldingapp.ui.log.formatDuration
+import com.nyp.scaffoldingapp.ui.log.logKindFor
 import com.nyp.scaffoldingapp.ui.log.MuscleRecovery
 import com.nyp.scaffoldingapp.ui.log.RecoveryStatus
 import com.nyp.scaffoldingapp.ui.log.computeRecovery
@@ -119,7 +122,7 @@ fun LogScreen(
                         ExerciseDropdown(
                             selected = form.exercise,
                             options = exerciseNames,
-                            onSelected = viewModel::onExerciseChange,
+                            onSelected = { name -> viewModel.onExerciseSelected(name, logKindFor(name)) },
                             error = form.exerciseError,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -127,7 +130,11 @@ fun LogScreen(
                         // Previous best, updates as the exercise name is typed
                         previousBest?.let {
                             Text(
-                                "Previous best: ${formatWeight(it.weight)} kg × ${it.reps} reps",
+                                if (it.kind == LogKind.TIMED) {
+                                    "Previous best: ${formatDuration(it.durationSeconds)}"
+                                } else {
+                                    "Previous best: ${formatWeight(it.weight)} kg × ${it.reps} reps"
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -142,22 +149,33 @@ fun LogScreen(
                                 keyboardType = KeyboardType.Number,
                                 modifier = Modifier.weight(1f)
                             )
-                            FormField(
-                                value = form.reps,
-                                onValueChange = viewModel::onRepsChange,
-                                label = "Reps",
-                                error = form.repsError,
-                                keyboardType = KeyboardType.Number,
-                                modifier = Modifier.weight(1f)
-                            )
-                            FormField(
-                                value = form.weight,
-                                onValueChange = viewModel::onWeightChange,
-                                label = "Weight (kg)",
-                                error = form.weightError,
-                                keyboardType = KeyboardType.Decimal,
-                                modifier = Modifier.weight(1.3f)
-                            )
+                            if (form.kind == LogKind.TIMED) {
+                                FormField(
+                                    value = form.duration,
+                                    onValueChange = viewModel::onDurationChange,
+                                    label = "Duration (sec)",
+                                    error = form.durationError,
+                                    keyboardType = KeyboardType.Number,
+                                    modifier = Modifier.weight(2.3f)
+                                )
+                            } else {
+                                FormField(
+                                    value = form.reps,
+                                    onValueChange = viewModel::onRepsChange,
+                                    label = "Reps",
+                                    error = form.repsError,
+                                    keyboardType = KeyboardType.Number,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                FormField(
+                                    value = form.weight,
+                                    onValueChange = viewModel::onWeightChange,
+                                    label = "Weight (kg)",
+                                    error = form.weightError,
+                                    keyboardType = KeyboardType.Decimal,
+                                    modifier = Modifier.weight(1.3f)
+                                )
+                            }
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -483,7 +501,11 @@ private fun HistoryRow(log: WorkoutLog, onDelete: () -> Unit) {
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        "${log.sets} × ${log.reps} @ ${formatWeight(log.weight)} kg",
+                        if (log.kind == LogKind.TIMED) {
+                            "${log.sets} × ${formatDuration(log.durationSeconds)}"
+                        } else {
+                            "${log.sets} × ${log.reps} @ ${formatWeight(log.weight)} kg"
+                        },
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
