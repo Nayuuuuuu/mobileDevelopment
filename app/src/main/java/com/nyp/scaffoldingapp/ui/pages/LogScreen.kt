@@ -98,11 +98,16 @@ fun LogScreen(
     val form by viewModel.form.collectAsState()
     val history by viewModel.history.collectAsState()
     val previousBest by viewModel.previousBest.collectAsState()
+    val isSaving by viewModel.isSaving.collectAsState()
     val exerciseNames by exercisesViewModel.allExerciseNames.collectAsState()
     val muscleMap by exercisesViewModel.muscleMap.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        viewModel.messages.collect { snackbarHostState.showSnackbar(it) }
+    }
 
     Box(modifier.fillMaxSize()) {
         LazyColumn(
@@ -181,8 +186,9 @@ fun LogScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = { viewModel.save() },
+                                enabled = !isSaving,
                                 modifier = Modifier.weight(1f)
-                            ) { Text("Save") }
+                            ) { Text(if (isSaving) "Saving..." else "Save") }
                             OutlinedButton(
                                 onClick = viewModel::repeatLast,
                                 enabled = history.isNotEmpty(),

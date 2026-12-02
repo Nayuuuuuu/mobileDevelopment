@@ -5,10 +5,15 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [ExerciseEntity::class], version = 1, exportSchema = false)
+@Database(
+    entities = [ExerciseEntity::class, WorkoutLogEntity::class],
+    version = 2,
+    exportSchema = false
+)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun exerciseDao(): ExerciseDao
+    abstract fun workoutLogDao(): WorkoutLogDao
 
     companion object {
         @Volatile private var instance: AppDatabase? = null
@@ -19,7 +24,12 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "fitness.db"
-                ).build().also { instance = it }
+                )
+                    // Version 1 -> 2 adds the workout_logs table. Exercises are re-downloaded
+                    // from the API, so rebuilding the database once is fine.
+                    // Before you ship, replace this with a real Migration so logs are never wiped.
+                    .fallbackToDestructiveMigration()
+                    .build().also { instance = it }
             }
     }
 }

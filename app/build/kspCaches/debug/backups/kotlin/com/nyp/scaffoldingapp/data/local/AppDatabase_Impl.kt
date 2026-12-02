@@ -31,16 +31,22 @@ public class AppDatabase_Impl : AppDatabase() {
     ExerciseDao_Impl(this)
   }
 
+  private val _workoutLogDao: Lazy<WorkoutLogDao> = lazy {
+    WorkoutLogDao_Impl(this)
+  }
+
   protected override fun createOpenDelegate(): RoomOpenDelegate {
-    val _openDelegate: RoomOpenDelegate = object : RoomOpenDelegate(1, "345ca9b5fc54573d65fe481357d90ba8", "3007f9286ee6e864155bac748ce99aed") {
+    val _openDelegate: RoomOpenDelegate = object : RoomOpenDelegate(2, "5485c998ff8e8fb78a61dc1b2313c5fe", "0c80ce8ddc1424b245af99020324b3a1") {
       public override fun createAllTables(connection: SQLiteConnection) {
         connection.execSQL("CREATE TABLE IF NOT EXISTS `exercises` (`id` INTEGER NOT NULL, `name` TEXT NOT NULL, `category` TEXT NOT NULL, `level` TEXT NOT NULL, `equipment` TEXT NOT NULL, `primaryMuscles` TEXT NOT NULL, `secondaryMuscles` TEXT NOT NULL, `suggested` TEXT NOT NULL, `steps` TEXT NOT NULL, `videoUrl` TEXT NOT NULL, PRIMARY KEY(`id`))")
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `workout_logs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `exercise` TEXT NOT NULL, `sets` INTEGER NOT NULL, `reps` INTEGER NOT NULL, `weight` REAL NOT NULL, `timestamp` INTEGER NOT NULL, `isPersonalRecord` INTEGER NOT NULL, `kind` TEXT NOT NULL, `durationSeconds` INTEGER NOT NULL)")
         connection.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)")
-        connection.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '345ca9b5fc54573d65fe481357d90ba8')")
+        connection.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5485c998ff8e8fb78a61dc1b2313c5fe')")
       }
 
       public override fun dropAllTables(connection: SQLiteConnection) {
         connection.execSQL("DROP TABLE IF EXISTS `exercises`")
+        connection.execSQL("DROP TABLE IF EXISTS `workout_logs`")
       }
 
       public override fun onCreate(connection: SQLiteConnection) {
@@ -82,6 +88,29 @@ public class AppDatabase_Impl : AppDatabase() {
               | Found:
               |""".trimMargin() + _existingExercises)
         }
+        val _columnsWorkoutLogs: MutableMap<String, TableInfo.Column> = mutableMapOf()
+        _columnsWorkoutLogs.put("id", TableInfo.Column("id", "INTEGER", true, 1, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsWorkoutLogs.put("exercise", TableInfo.Column("exercise", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsWorkoutLogs.put("sets", TableInfo.Column("sets", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsWorkoutLogs.put("reps", TableInfo.Column("reps", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsWorkoutLogs.put("weight", TableInfo.Column("weight", "REAL", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsWorkoutLogs.put("timestamp", TableInfo.Column("timestamp", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsWorkoutLogs.put("isPersonalRecord", TableInfo.Column("isPersonalRecord", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsWorkoutLogs.put("kind", TableInfo.Column("kind", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsWorkoutLogs.put("durationSeconds", TableInfo.Column("durationSeconds", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        val _foreignKeysWorkoutLogs: MutableSet<TableInfo.ForeignKey> = mutableSetOf()
+        val _indicesWorkoutLogs: MutableSet<TableInfo.Index> = mutableSetOf()
+        val _infoWorkoutLogs: TableInfo = TableInfo("workout_logs", _columnsWorkoutLogs, _foreignKeysWorkoutLogs, _indicesWorkoutLogs)
+        val _existingWorkoutLogs: TableInfo = read(connection, "workout_logs")
+        if (!_infoWorkoutLogs.equals(_existingWorkoutLogs)) {
+          return RoomOpenDelegate.ValidationResult(false, """
+              |workout_logs(com.nyp.scaffoldingapp.data.local.WorkoutLogEntity).
+              | Expected:
+              |""".trimMargin() + _infoWorkoutLogs + """
+              |
+              | Found:
+              |""".trimMargin() + _existingWorkoutLogs)
+        }
         return RoomOpenDelegate.ValidationResult(true, null)
       }
     }
@@ -91,16 +120,17 @@ public class AppDatabase_Impl : AppDatabase() {
   protected override fun createInvalidationTracker(): InvalidationTracker {
     val _shadowTablesMap: MutableMap<String, String> = mutableMapOf()
     val _viewTables: MutableMap<String, Set<String>> = mutableMapOf()
-    return InvalidationTracker(this, _shadowTablesMap, _viewTables, "exercises")
+    return InvalidationTracker(this, _shadowTablesMap, _viewTables, "exercises", "workout_logs")
   }
 
   public override fun clearAllTables() {
-    super.performClear(false, "exercises")
+    super.performClear(false, "exercises", "workout_logs")
   }
 
   protected override fun getRequiredTypeConverterClasses(): Map<KClass<*>, List<KClass<*>>> {
     val _typeConvertersMap: MutableMap<KClass<*>, List<KClass<*>>> = mutableMapOf()
     _typeConvertersMap.put(ExerciseDao::class, ExerciseDao_Impl.getRequiredConverters())
+    _typeConvertersMap.put(WorkoutLogDao::class, WorkoutLogDao_Impl.getRequiredConverters())
     return _typeConvertersMap
   }
 
@@ -115,4 +145,6 @@ public class AppDatabase_Impl : AppDatabase() {
   }
 
   public override fun exerciseDao(): ExerciseDao = _exerciseDao.value
+
+  public override fun workoutLogDao(): WorkoutLogDao = _workoutLogDao.value
 }

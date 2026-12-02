@@ -1,20 +1,28 @@
 package com.nyp.scaffoldingapp.ui.log
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.nyp.scaffoldingapp.data.WorkoutLogRepository
+import com.nyp.scaffoldingapp.data.local.AppDatabase
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 /** REPS = sets x reps x weight. TIMED = sets x duration (plank, wall sit, stretches...). */
 enum class LogKind { REPS, TIMED }
 
 data class WorkoutLog(
-    val id: Long,
+    val id: String,                       // "" until it is saved; Room assigns the real id
     val exercise: String,
     val sets: Int,
     val reps: Int,
@@ -39,20 +47,27 @@ data class LogFormState(
     val durationError: String? = null
 )
 
-class LogViewModel : ViewModel() {
+class LogViewModel(application: Application) : AndroidViewModel(application) {
 
-    private var nextId = 1L
+    private val repository = WorkoutLogRepository(AppDatabase.get(application).workoutLogDao())
 
     private val _form = MutableStateFlow(LogFormState())
     val form: StateFlow<LogFormState> = _form.asStateFlow()
 
-    /** Newest first. Swap this for a Room-backed Flow (ExerciseDao) when ready. */
-    private val _history = MutableStateFlow<List<WorkoutLog>>(emptyList())
-    val history: StateFlow<List<WorkoutLog>> = _history.asStateFlow()
+    /** Newest first. Room emits again whenever a log is added or deleted. */
+    val history: StateFlow<List<WorkoutLog>> = repository.logs
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
+
+    /** One-off messages for the snackbar (save/delete failures). */
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     /** Best previous result for the exercise currently selected in the form. */
     val previousBest: StateFlow<WorkoutLog?> =
-        combine(_form, _history) { form, history -> bestFor(form.exercise, form.kind, history) }
+        combine(_form, history) { form, history -> bestFor(form.exercise, form.kind, history) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     // ---- Form input -------------------------------------------------------
@@ -83,7 +98,9 @@ class LogViewModel : ViewModel() {
 
     // ---- Actions ----------------------------------------------------------
 
-    fun save(): Boolean {
+    fun save() {
+        if (_isSaving.value) return
+
         val f = _form.value
         val timed = f.kind == LogKind.TIMED
         val sets = f.sets.toIntOrNull()
@@ -120,18 +137,18 @@ class LogViewModel : ViewModel() {
             validated.exerciseError, validated.setsError, validated.repsError,
             validated.weightError, validated.durationError
         ).any { it != null }
-        if (hasError) return false
+        if (hasError) return
 
         val name = f.exercise.trim()
-        val prev = bestFor(name, f.kind, _history.value)
+        val prev = bestFor(name, f.kind, history.value)
         val isPr = prev != null && if (timed) {
             duration!! > prev.durationSeconds
         } else {
             weight!! > prev.weight
         }
 
-        val entry = WorkoutLog(
-            id = nextId++,
+        val draft = WorkoutLog(
+            id = "",
             exercise = name,
             sets = sets!!,
             reps = if (timed) 0 else reps!!,
@@ -141,14 +158,25 @@ class LogViewModel : ViewModel() {
             // A PR only counts if there was something to beat
             isPersonalRecord = isPr
         )
-        _history.update { listOf(entry) + it }
-        _form.value = LogFormState()
-        return true
+
+        viewModelScope.launch {
+            _isSaving.value = true
+            try {
+                repository.add(draft)          // history updates by itself
+                _form.value = LogFormState()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.tryEmit("Couldn't save workout. Please try again.")
+            } finally {
+                _isSaving.value = false
+            }
+        }
     }
 
     /** Prefill the form with the most recent workout. */
     fun repeatLast() {
-        val last = _history.value.firstOrNull() ?: return
+        val last = history.value.firstOrNull() ?: return
         val timed = last.kind == LogKind.TIMED
         _form.value = LogFormState(
             exercise = last.exercise,
@@ -160,14 +188,32 @@ class LogViewModel : ViewModel() {
         )
     }
 
-    fun delete(id: Long): WorkoutLog? {
-        val removed = _history.value.firstOrNull { it.id == id } ?: return null
-        _history.update { list -> list.filterNot { it.id == id } }
+    /** Deletes the log and returns it so the screen can offer Undo. */
+    fun delete(id: String): WorkoutLog? {
+        val removed = history.value.firstOrNull { it.id == id } ?: return null
+        viewModelScope.launch {
+            try {
+                repository.delete(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.tryEmit("Couldn't delete workout.")
+            }
+        }
         return removed
     }
 
+    /** Undo a delete: puts the log back under its original id and position. */
     fun restore(log: WorkoutLog) {
-        _history.update { list -> (list + log).sortedByDescending { it.timestamp } }
+        viewModelScope.launch {
+            try {
+                repository.add(log)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.tryEmit("Couldn't restore workout.")
+            }
+        }
     }
 
     // ---- Helpers ----------------------------------------------------------
