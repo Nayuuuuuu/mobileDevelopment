@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
 
 sealed interface LoadStatus {
     object Loading : LoadStatus
@@ -56,6 +57,14 @@ class ExercisesViewModel(application: Application) : AndroidViewModel(applicatio
             selectedMuscle = muscle
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExercisesUiState())
+
+    val allExerciseNames: StateFlow<List<String>> = repository.exercises
+        .map { list -> list.map { it.name }.distinct().sorted() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val muscleMap: StateFlow<Map<String, List<String>>> = repository.exercises
+        .map { list -> list.associate { it.name.trim().lowercase() to it.primaryMuscles } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private var refreshJob: Job? = null
 
