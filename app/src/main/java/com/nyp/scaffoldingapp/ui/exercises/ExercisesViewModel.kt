@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 
+
 sealed interface LoadStatus {
     object Loading : LoadStatus
     object Loaded : LoadStatus

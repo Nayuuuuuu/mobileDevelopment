@@ -6,6 +6,7 @@ import androidx.room.PrimaryKey
 // Lists are saved as one string joined with "|" (see ExerciseMappers.kt)
 @Entity(tableName = "exercises")
 data class ExerciseEntity(
+    val images: String,
     @PrimaryKey val id: Int,
     val name: String,
     val category: String,

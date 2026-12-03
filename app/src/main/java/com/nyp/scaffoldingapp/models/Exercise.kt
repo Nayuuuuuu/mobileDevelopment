@@ -1,6 +1,7 @@
 package com.nyp.scaffoldingapp.models
 
 data class Exercise(
+    val imageUrls: List<String>,
     val id: Int,
     val name: String,
     val category: String,

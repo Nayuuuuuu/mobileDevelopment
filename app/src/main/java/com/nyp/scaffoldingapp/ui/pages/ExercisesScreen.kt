@@ -1,5 +1,6 @@
 package com.nyp.scaffoldingapp.ui.pages
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -26,11 +27,29 @@ fun ExercisesScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
-    var expandedId by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    // Which exercise's detail page is open (null = showing the list).
+    // rememberSaveable keeps it when the phone is rotated.
+    var selectedId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     val status = state.status
     val hasData = state.totalCount > 0
 
+    // ---------- Detail sub page ----------
+    val selectedId0 = selectedId
+    if (selectedId0 != null) {
+        // The phone's back button closes the detail page instead of leaving the tab
+        BackHandler { selectedId = null }
+
+        ExerciseDetailScreen(
+            exercise = state.exercises.firstOrNull { it.id == selectedId0 },
+            onBack = { selectedId = null },
+            modifier = modifier
+        )
+        return
+    }
+
+    // ---------- List page ----------
     Column(modifier.fillMaxSize()) {
         OutlinedTextField(
             value = query,
@@ -95,10 +114,8 @@ fun ExercisesScreen(
                         items(state.exercises, key = { it.id }) { exercise ->
                             ExerciseCard(
                                 exercise = exercise,
-                                expanded = expandedId == exercise.id,
-                                onClick = {
-                                    expandedId = if (expandedId == exercise.id) null else exercise.id
-                                }
+                                expanded = false,                       // card stays collapsed
+                                onClick = { selectedId = exercise.id }  // open the detail page
                             )
                         }
                     }
