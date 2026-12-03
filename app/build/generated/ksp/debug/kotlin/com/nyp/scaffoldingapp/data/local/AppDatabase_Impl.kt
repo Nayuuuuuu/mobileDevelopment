@@ -35,18 +35,24 @@ public class AppDatabase_Impl : AppDatabase() {
     WorkoutLogDao_Impl(this)
   }
 
+  private val _favouriteDao: Lazy<FavouriteDao> = lazy {
+    FavouriteDao_Impl(this)
+  }
+
   protected override fun createOpenDelegate(): RoomOpenDelegate {
-    val _openDelegate: RoomOpenDelegate = object : RoomOpenDelegate(3, "7fcec8d709a032adb4a8fceb523b8b73", "23ed3799ed8af97d12308a89acd35ae3") {
+    val _openDelegate: RoomOpenDelegate = object : RoomOpenDelegate(4, "6d6bf3dd703167c08e32c688c7f62db9", "628f8441d0906f002a84508b00f2b4d7") {
       public override fun createAllTables(connection: SQLiteConnection) {
         connection.execSQL("CREATE TABLE IF NOT EXISTS `exercises` (`images` TEXT NOT NULL, `id` INTEGER NOT NULL, `name` TEXT NOT NULL, `category` TEXT NOT NULL, `level` TEXT NOT NULL, `equipment` TEXT NOT NULL, `primaryMuscles` TEXT NOT NULL, `secondaryMuscles` TEXT NOT NULL, `suggested` TEXT NOT NULL, `steps` TEXT NOT NULL, `videoUrl` TEXT NOT NULL, PRIMARY KEY(`id`))")
         connection.execSQL("CREATE TABLE IF NOT EXISTS `workout_logs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `exercise` TEXT NOT NULL, `sets` INTEGER NOT NULL, `reps` INTEGER NOT NULL, `weight` REAL NOT NULL, `timestamp` INTEGER NOT NULL, `isPersonalRecord` INTEGER NOT NULL, `kind` TEXT NOT NULL, `durationSeconds` INTEGER NOT NULL)")
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `favourites` (`userId` TEXT NOT NULL, `exerciseId` INTEGER NOT NULL, PRIMARY KEY(`userId`, `exerciseId`))")
         connection.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)")
-        connection.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7fcec8d709a032adb4a8fceb523b8b73')")
+        connection.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6d6bf3dd703167c08e32c688c7f62db9')")
       }
 
       public override fun dropAllTables(connection: SQLiteConnection) {
         connection.execSQL("DROP TABLE IF EXISTS `exercises`")
         connection.execSQL("DROP TABLE IF EXISTS `workout_logs`")
+        connection.execSQL("DROP TABLE IF EXISTS `favourites`")
       }
 
       public override fun onCreate(connection: SQLiteConnection) {
@@ -112,6 +118,22 @@ public class AppDatabase_Impl : AppDatabase() {
               | Found:
               |""".trimMargin() + _existingWorkoutLogs)
         }
+        val _columnsFavourites: MutableMap<String, TableInfo.Column> = mutableMapOf()
+        _columnsFavourites.put("userId", TableInfo.Column("userId", "TEXT", true, 1, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsFavourites.put("exerciseId", TableInfo.Column("exerciseId", "INTEGER", true, 2, null, TableInfo.CREATED_FROM_ENTITY))
+        val _foreignKeysFavourites: MutableSet<TableInfo.ForeignKey> = mutableSetOf()
+        val _indicesFavourites: MutableSet<TableInfo.Index> = mutableSetOf()
+        val _infoFavourites: TableInfo = TableInfo("favourites", _columnsFavourites, _foreignKeysFavourites, _indicesFavourites)
+        val _existingFavourites: TableInfo = read(connection, "favourites")
+        if (!_infoFavourites.equals(_existingFavourites)) {
+          return RoomOpenDelegate.ValidationResult(false, """
+              |favourites(com.nyp.scaffoldingapp.data.local.FavouriteEntity).
+              | Expected:
+              |""".trimMargin() + _infoFavourites + """
+              |
+              | Found:
+              |""".trimMargin() + _existingFavourites)
+        }
         return RoomOpenDelegate.ValidationResult(true, null)
       }
     }
@@ -121,17 +143,18 @@ public class AppDatabase_Impl : AppDatabase() {
   protected override fun createInvalidationTracker(): InvalidationTracker {
     val _shadowTablesMap: MutableMap<String, String> = mutableMapOf()
     val _viewTables: MutableMap<String, Set<String>> = mutableMapOf()
-    return InvalidationTracker(this, _shadowTablesMap, _viewTables, "exercises", "workout_logs")
+    return InvalidationTracker(this, _shadowTablesMap, _viewTables, "exercises", "workout_logs", "favourites")
   }
 
   public override fun clearAllTables() {
-    super.performClear(false, "exercises", "workout_logs")
+    super.performClear(false, "exercises", "workout_logs", "favourites")
   }
 
   protected override fun getRequiredTypeConverterClasses(): Map<KClass<*>, List<KClass<*>>> {
     val _typeConvertersMap: MutableMap<KClass<*>, List<KClass<*>>> = mutableMapOf()
     _typeConvertersMap.put(ExerciseDao::class, ExerciseDao_Impl.getRequiredConverters())
     _typeConvertersMap.put(WorkoutLogDao::class, WorkoutLogDao_Impl.getRequiredConverters())
+    _typeConvertersMap.put(FavouriteDao::class, FavouriteDao_Impl.getRequiredConverters())
     return _typeConvertersMap
   }
 
@@ -148,4 +171,6 @@ public class AppDatabase_Impl : AppDatabase() {
   public override fun exerciseDao(): ExerciseDao = _exerciseDao.value
 
   public override fun workoutLogDao(): WorkoutLogDao = _workoutLogDao.value
+
+  public override fun favouriteDao(): FavouriteDao = _favouriteDao.value
 }

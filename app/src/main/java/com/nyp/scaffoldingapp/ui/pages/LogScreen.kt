@@ -75,6 +75,8 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.ceil
+import androidx.compose.ui.platform.LocalContext
+import com.nyp.scaffoldingapp.data.ExerciseRepository
 
 /**
  * Log tab (logged-in only). Guests see a prompt to log in.
@@ -87,8 +89,7 @@ fun LogScreen(
     modifier: Modifier = Modifier,
     isLoggedIn: Boolean = true,
     onLoginClick: () -> Unit = {},
-    viewModel: LogViewModel = viewModel(),
-    exercisesViewModel: ExercisesViewModel = viewModel()
+    viewModel: LogViewModel = viewModel()
 ) {
     if (!isLoggedIn) {
         GuestLogPrompt(modifier, onLoginClick)
@@ -99,8 +100,10 @@ fun LogScreen(
     val history by viewModel.history.collectAsState()
     val previousBest by viewModel.previousBest.collectAsState()
     val isSaving by viewModel.isSaving.collectAsState()
-    val exerciseNames by exercisesViewModel.allExerciseNames.collectAsState()
-    val muscleMap by exercisesViewModel.muscleMap.collectAsState()
+    val context = LocalContext.current
+    val repository = remember { ExerciseRepository.get(context) }
+    val exerciseNames by repository.exerciseNames.collectAsState(initial = emptyList())
+    val muscleMap by repository.muscleMap.collectAsState(initial = emptyMap())
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()

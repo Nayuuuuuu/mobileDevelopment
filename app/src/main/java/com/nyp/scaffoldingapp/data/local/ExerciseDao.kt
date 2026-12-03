@@ -13,6 +13,10 @@ abstract class ExerciseDao {
     @Query("SELECT * FROM exercises ORDER BY id")
     abstract fun observeAll(): Flow<List<ExerciseEntity>>
 
+    // NEW: the detail page reads one exercise straight from the database
+    @Query("SELECT * FROM exercises WHERE id = :id")
+    abstract fun observeById(id: Int): Flow<ExerciseEntity?>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun insertAll(items: List<ExerciseEntity>)
 
