@@ -174,7 +174,10 @@ fun AppScaffold(
                         isLoggedIn = userId != null,
                         onLoginClick = onRequestSignIn
                     )
-                    Tab.PROGRESS -> ProgressScreen()
+                    Tab.PROGRESS -> ProgressScreen(
+                        isLoggedIn = userId != null,
+                        onLoginClick = onRequestSignIn
+                    )
                     Tab.PROFILE -> ProfileScreen(
                         onLogin = onRequestSignIn,
                         onLogout = onLogout
