@@ -11,7 +11,7 @@ import androidx.core.location.LocationManagerCompat
 import androidx.core.os.CancellationSignal
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.nyp.scaffoldingapp.data.SampleFacilities
+import com.nyp.scaffoldingapp.data.FacilityRepository
 import com.nyp.scaffoldingapp.models.Facility
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Calendar
 import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resume
 
 data class Origin(val latitude: Double, val longitude: Double, val label: String)
@@ -42,19 +43,54 @@ data class NearbyUiState(
     val allSports: List<String> = emptyList(),
     val selectedSport: String? = null,
     val openNowOnly: Boolean = false,
-    val items: List<FacilityItem> = emptyList()   // filtered and sorted by distance
+    val items: List<FacilityItem> = emptyList(),  // filtered and sorted by distance
+    val loadingFacilities: Boolean = true,
+    val facilitiesError: String? = null
 )
 
 class NearbyViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val facilities: List<Facility> = SampleFacilities.all
+    private val repository = FacilityRepository()
+    private var facilities: List<Facility> = emptyList()
 
-    private val _state = MutableStateFlow(
-        NearbyUiState(allSports = facilities.flatMap { it.sports }.distinct().sorted())
-    )
+    private val _state = MutableStateFlow(NearbyUiState())
     val uiState: StateFlow<NearbyUiState> = _state.asStateFlow()
 
     private var locateJob: Job? = null
+
+    init {
+        loadFacilities()
+    }
+
+    // ---- Facilities (MockAPI) ---------------------------------------------
+
+    fun loadFacilities() {
+        viewModelScope.launch {
+            _state.update { it.copy(loadingFacilities = true, facilitiesError = null) }
+            try {
+                facilities = repository.fetch()
+                change { state ->
+                    state.copy(
+                        loadingFacilities = false,
+                        allSports = facilities.flatMap { it.sports }.distinct().sorted(),
+                        // drop a selected sport that no longer exists in the data
+                        selectedSport = state.selectedSport?.takeIf { sport ->
+                            facilities.any { sport in it.sports }
+                        }
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        loadingFacilities = false,
+                        facilitiesError = "Couldn't load facilities. Check your connection and try again."
+                    )
+                }
+            }
+        }
+    }
 
     // ---- Location ---------------------------------------------------------
 

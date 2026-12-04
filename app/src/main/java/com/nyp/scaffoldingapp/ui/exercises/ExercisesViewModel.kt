@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -100,6 +101,18 @@ class ExercisesViewModel(
     }
         .flowOn(Dispatchers.Default)   // filtering a big list shouldn't run on the main thread
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExercisesUiState())
+
+    // ---------- Used by the Log tab ----------
+
+    // The full list of names for the Log dropdown, ignoring the Exercises tab's search and filters
+    val allExerciseNames: StateFlow<List<String>> = repository.exercises
+        .map { list -> list.map { it.name }.distinct().sorted() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    // For the Log tab's recovery map: exercise name (lowercase) -> muscles it trains
+    val muscleMap: StateFlow<Map<String, List<String>>> = repository.exercises
+        .map { list -> list.associate { it.name.trim().lowercase() to it.primaryMuscles } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private var refreshJob: Job? = null
 
