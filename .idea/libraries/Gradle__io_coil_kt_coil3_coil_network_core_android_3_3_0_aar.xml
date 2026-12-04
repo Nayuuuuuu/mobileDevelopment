@@ -1,0 +1,12 @@
+<component name="libraryTable">
+  <library name="Gradle: io.coil-kt.coil3:coil-network-core-android:3.3.0@aar" external-system-id="GRADLE">
+    <CLASSES>
+      <root url="file://$USER_HOME$/.gradle/caches/9.5.0/transforms/89f0f1030235baf85e4b1692af202153/transformed/coil-network-core-release/AndroidManifest.xml" />
+      <root url="jar://$USER_HOME$/.gradle/caches/9.5.0/transforms/89f0f1030235baf85e4b1692af202153/transformed/coil-network-core-release/jars/classes.jar!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES>
+      <root url="jar://$USER_HOME$/.gradle/caches/modules-2/files-2.1/io.coil-kt.coil3/coil-network-core-android/3.3.0/9833368946adb7f614cba16bbe4aab5862bd4f59/coil-network-core-android-3.3.0-sources.jar!/" />
+    </SOURCES>
+  </library>
+</component>
