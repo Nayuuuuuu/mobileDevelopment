@@ -108,3 +108,40 @@ fun courtsFor(facility: Facility): List<Court> =
         val type = courtTypeFor(sport)
         (1..type.count).map { number -> Court(sport, "${type.abbreviation}$number") }
     }
+
+// ---- Bookings ---------------------------------------------------------------
+
+/** One confirmed booking: a run of 1 to MAX_SLOTS one-hour slots on one court. */
+data class Booking(
+    val id: Long,
+    val facilityId: Int,
+    val facilityName: String,
+    val sport: String,
+    val courtCode: String,
+    val epochDay: Long,
+    val startMinute: Int,
+    val slots: Int
+) {
+    val endMinute: Int get() = startMinute + slots * SLOT_MINUTES
+
+    /** True until the booking's end time has passed. */
+    fun isUpcoming(todayEpochDay: Long = todayEpochDay(), nowMinute: Int = currentMinuteOfDay()): Boolean =
+        epochDay > todayEpochDay || (epochDay == todayEpochDay && endMinute > nowMinute)
+}
+
+/** Today's date as days since 1970, in local time (same scale as BookingDay.epochDay). */
+fun todayEpochDay(): Long {
+    val millis = System.currentTimeMillis()
+    return Math.floorDiv(millis + TimeZone.getDefault().getOffset(millis), 86_400_000L)
+}
+
+/** epochDay -> "Today", "Tomorrow" or "Mon 7 Dec" */
+fun formatEpochDay(epochDay: Long): String {
+    return when (epochDay - todayEpochDay()) {
+        0L -> "Today"
+        1L -> "Tomorrow"
+        else -> SimpleDateFormat("EEE d MMM", Locale.getDefault())
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }   // epochDay is already local
+            .format(java.util.Date(epochDay * 86_400_000L))
+    }
+}

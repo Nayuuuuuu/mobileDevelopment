@@ -46,11 +46,13 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nyp.scaffoldingapp.ui.auth.AuthViewModel
-import com.nyp.scaffoldingapp.ui.components.EmptyView
 import com.nyp.scaffoldingapp.ui.components.ErrorView
 import com.nyp.scaffoldingapp.ui.components.FacilityCard
 import com.nyp.scaffoldingapp.ui.components.LoadingView
+import com.nyp.scaffoldingapp.ui.nearby.Booking
 import com.nyp.scaffoldingapp.ui.nearby.NearbyViewModel
+import com.nyp.scaffoldingapp.ui.nearby.formatEpochDay
+import com.nyp.scaffoldingapp.ui.nearby.formatTime
 import com.nyp.scaffoldingapp.ui.nearby.formatDistance
 
 /**
@@ -78,6 +80,10 @@ fun NearbyScreen(
     var showLoginDialog by remember { mutableStateOf(false) }
     var bookingFacilityId by rememberSaveable { mutableStateOf<Int?>(null) }
     val bookedKeys by viewModel.bookedKeys.collectAsStateWithLifecycle()
+    val bookings by viewModel.bookings.collectAsStateWithLifecycle()
+    // Hide bookings that have already ended
+    val upcomingBookings = bookings.filter { it.isUpcoming() }
+    var bookingToCancel by remember { mutableStateOf<Booking?>(null) }
 
     LaunchedEffect(isLoggedIn) {
         if (!isLoggedIn) bookingFacilityId = null
@@ -168,20 +174,59 @@ fun NearbyScreen(
                 LoadingView("Loading facilities…", Modifier.weight(1f))
             } else if (state.facilitiesError != null) {
                 ErrorView(state.facilitiesError!!, viewModel::loadFacilities, Modifier.weight(1f))
-            } else if (state.items.isEmpty()) {
-                EmptyView(
-                    title = "No facilities found",
-                    message = "No facilities match your filters.",
-                    modifier = Modifier.weight(1f),
-                    actionLabel = "Clear filters",
-                    onAction = viewModel::clearFilters
-                )
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // ---- Your bookings (top of the list) ----
+                    if (isLoggedIn) {
+                        item(key = "bookings-header") {
+                            Text("Your bookings", style = MaterialTheme.typography.titleLarge)
+                        }
+                        if (upcomingBookings.isEmpty()) {
+                            item(key = "bookings-empty") {
+                                Text(
+                                    "No upcoming bookings. Tap Book on a facility to reserve a court.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            items(upcomingBookings, key = { "booking-${it.id}" }) { booking ->
+                                BookingCard(
+                                    booking = booking,
+                                    onCancel = { bookingToCancel = booking }
+                                )
+                            }
+                        }
+                        item(key = "facilities-header") {
+                            Text(
+                                "Facilities near you",
+                                style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.padding(top = 12.dp)
+                            )
+                        }
+                    }
+
+                    if (state.items.isEmpty()) {
+                        item {
+                            Column(
+                                Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("No facilities found", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "No facilities match your filters.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                TextButton(onClick = viewModel::clearFilters) { Text("Clear filters") }
+                            }
+                        }
+                    }
+
                     items(state.items, key = { it.facility.id }) { item ->
                         FacilityCard(
                             facility = item.facility,
@@ -211,6 +256,27 @@ fun NearbyScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showLoginDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    bookingToCancel?.let { b ->
+        AlertDialog(
+            onDismissRequest = { bookingToCancel = null },
+            title = { Text("Cancel booking?") },
+            text = {
+                Text(
+                    "${b.facilityName}, court ${b.courtCode}\n" +
+                            "${formatEpochDay(b.epochDay)}, ${formatTime(b.startMinute)} - ${formatTime(b.endMinute)}"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.cancelBooking(b.id); bookingToCancel = null }) {
+                    Text("Cancel booking")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { bookingToCancel = null }) { Text("Keep") }
             }
         )
     }
@@ -349,3 +415,37 @@ private fun hasLocationPermission(context: Context): Boolean =
     ).any {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
+
+// -----------------------------------------------------------------------------
+// One booking in the "Your bookings" list
+// -----------------------------------------------------------------------------
+
+@Composable
+private fun BookingCard(booking: Booking, onCancel: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(booking.facilityName, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    listOf(booking.sport, "Court ${booking.courtCode}")
+                        .filter { it.isNotBlank() }
+                        .joinToString("  •  "),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    "${formatEpochDay(booking.epochDay)}, " +
+                            "${formatTime(booking.startMinute)} - ${formatTime(booking.endMinute)} " +
+                            "(${booking.slots} ${if (booking.slots == 1) "hour" else "hours"})",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            TextButton(onClick = onCancel) { Text("Cancel") }
+        }
+    }
+}

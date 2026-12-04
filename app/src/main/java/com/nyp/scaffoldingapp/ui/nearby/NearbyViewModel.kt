@@ -18,6 +18,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -56,14 +59,44 @@ class NearbyViewModel(application: Application) : AndroidViewModel(application) 
     private val _state = MutableStateFlow(NearbyUiState())
     val uiState: StateFlow<NearbyUiState> = _state.asStateFlow()
 
-    // Slots the user has booked this session (kept in memory, see Booking.kt for the key format)
-    private val _bookedKeys = MutableStateFlow<Set<String>>(emptySet())
-    val bookedKeys: StateFlow<Set<String>> = _bookedKeys.asStateFlow()
+    // Bookings made this session (kept in memory; they reset when the app closes)
+    private val _bookings = MutableStateFlow<List<Booking>>(emptyList())
+    val bookings: StateFlow<List<Booking>> = _bookings.asStateFlow()
+
+    // Every booked one-hour slot, so the booking page can grey them out
+    val bookedKeys: StateFlow<Set<String>> = _bookings
+        .map { list ->
+            list.flatMap { b ->
+                (0 until b.slots).map { i ->
+                    bookingKey(b.facilityId, b.courtCode, b.epochDay, b.startMinute + i * SLOT_MINUTES)
+                }
+            }.toSet()
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    private var nextBookingId = 1L
 
     fun book(facilityId: Int, court: String, epochDay: Long, startMinutes: List<Int>) {
-        _bookedKeys.update { keys ->
-            keys + startMinutes.map { start -> bookingKey(facilityId, court, epochDay, start) }
+        if (startMinutes.isEmpty()) return
+        val facility = facilityById(facilityId)
+        val sport = facility?.let { f -> courtsFor(f).firstOrNull { it.code == court }?.sport }.orEmpty()
+        val booking = Booking(
+            id = nextBookingId++,
+            facilityId = facilityId,
+            facilityName = facility?.name ?: "Facility $facilityId",
+            sport = sport,
+            courtCode = court,
+            epochDay = epochDay,
+            startMinute = startMinutes.min(),
+            slots = startMinutes.size
+        )
+        _bookings.update { list ->
+            (list + booking).sortedWith(compareBy({ it.epochDay }, { it.startMinute }))
         }
+    }
+
+    fun cancelBooking(id: Long) {
+        _bookings.update { list -> list.filterNot { it.id == id } }
     }
 
     fun facilityById(id: Int): Facility? = facilities.firstOrNull { it.id == id }
