@@ -6,7 +6,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nyp.scaffoldingapp.R
 import kotlinx.coroutines.delay
 
@@ -29,8 +31,15 @@ fun SplashScreen(isLoggedIn: Boolean, onFinished: (isLoggedIn: Boolean) -> Unit)
                 tint = MaterialTheme.colorScheme.primary
             )
             Spacer(Modifier.height(16.dp))
-            Text("Scaffolding App", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(24.dp))
+            Text(
+                text = "Rep",
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontWeight = FontWeight.Black,   // heaviest weight, so the name stands out
+                    letterSpacing = (-1.5).sp        // slightly tighter, looks more like a logo
+                ),
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(32.dp))
             CircularProgressIndicator()
         }
     }
