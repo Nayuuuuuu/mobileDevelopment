@@ -3,6 +3,7 @@ package com.nyp.scaffoldingapp.ui.pages
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -39,12 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nyp.scaffoldingapp.ui.auth.AuthViewModel
 import com.nyp.scaffoldingapp.ui.components.EmptyView
 import com.nyp.scaffoldingapp.ui.components.ErrorView
 import com.nyp.scaffoldingapp.ui.components.FacilityCard
@@ -61,14 +62,26 @@ import com.nyp.scaffoldingapp.ui.nearby.formatDistance
 @Composable
 fun NearbyScreen(
     modifier: Modifier = Modifier,
-    isLoggedIn: Boolean = true,
+    isLoggedIn: Boolean = false,
     onLoginClick: () -> Unit = {},
-    viewModel: NearbyViewModel = viewModel()
+    viewModel: NearbyViewModel = viewModel(),
+    authViewModel: AuthViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
+
+    // The logged-in user's postal code from Profile, if it's a valid 6-digit code
+    val profilePostal = currentUser?.postalCode
+        ?.trim()
+        ?.takeIf { it.length == 6 && it.all(Char::isDigit) }
     val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
     var showLoginDialog by remember { mutableStateOf(false) }
+    var bookingFacilityId by rememberSaveable { mutableStateOf<Int?>(null) }
+    val bookedKeys by viewModel.bookedKeys.collectAsStateWithLifecycle()
+
+    LaunchedEffect(isLoggedIn) {
+        if (!isLoggedIn) bookingFacilityId = null
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -89,9 +102,15 @@ fun NearbyScreen(
         }
     }
 
-    // If permission was already granted earlier, skip the prompt
-    LaunchedEffect(Unit) {
-        if (state.origin == null && hasLocationPermission(context)) {
+    // Pick a starting location when nothing is chosen yet:
+    // 1. the postal code saved in Profile (logged-in users who set one)
+    // 2. otherwise the device location, if permission was already granted
+    // 3. otherwise the standard page, where the user chooses
+    LaunchedEffect(profilePostal) {
+        if (state.origin != null || state.locating) return@LaunchedEffect
+        if (profilePostal != null) {
+            viewModel.usePostalCode(profilePostal)
+        } else if (hasLocationPermission(context)) {
             viewModel.useDeviceLocation()
         }
     }
@@ -99,7 +118,23 @@ fun NearbyScreen(
     Column(modifier.fillMaxSize()) {
         val origin = state.origin
 
-        if (origin == null) {
+        val bookingFacility = if (isLoggedIn) {
+            bookingFacilityId?.let { viewModel.facilityById(it) }
+        } else {
+            null
+        }
+
+        if (bookingFacility != null) {
+            BackHandler { bookingFacilityId = null }
+            BookingScreen(
+                facility = bookingFacility,
+                takenKeys = bookedKeys,
+                onConfirm = { court, epochDay, start ->
+                    viewModel.book(bookingFacility.id, court, epochDay, start)
+                },
+                onBack = { bookingFacilityId = null }
+            )
+        } else if (origin == null) {
             LocationPrompt(
                 locating = state.locating,
                 message = state.message,
@@ -154,11 +189,7 @@ fun NearbyScreen(
                             openNow = item.openNow,
                             onBookClick = {
                                 if (isLoggedIn) {
-                                    try {
-                                        uriHandler.openUri(item.facility.bookingUrl)
-                                    } catch (_: Exception) {
-                                        // no browser available
-                                    }
+                                    bookingFacilityId = item.facility.id
                                 } else {
                                     showLoginDialog = true
                                 }
@@ -174,7 +205,7 @@ fun NearbyScreen(
         AlertDialog(
             onDismissRequest = { showLoginDialog = false },
             title = { Text("Log in to book") },
-            text = { Text("You need to be logged in to open the booking page.") },
+            text = { Text("You need to be logged in to book a court.") },
             confirmButton = {
                 TextButton(onClick = { showLoginDialog = false; onLoginClick() }) { Text("Log in") }
             },

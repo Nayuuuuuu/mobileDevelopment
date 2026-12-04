@@ -9,7 +9,8 @@ data class Facility(
     val sports: List<String>,
     val opensAtMinute: Int,     // minutes since midnight, e.g. 7:00 am = 420
     val closesAtMinute: Int,    // 24:00 = 1440
-    val bookingUrl: String
+    val bookingUrl: String,
+    val courts: Int = 4          // number of courts to choose from when booking
 ) {
     fun isOpenAt(minuteOfDay: Int): Boolean = minuteOfDay in opensAtMinute until closesAtMinute
 

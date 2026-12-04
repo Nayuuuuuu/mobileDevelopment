@@ -17,7 +17,8 @@ fun FacilityDto.toModel(): Facility? {
         sports = sports.orEmpty(),
         opensAtMinute = parseMinutes(opensAt, fallback = 0),
         closesAtMinute = parseMinutes(closesAt, fallback = 24 * 60),
-        bookingUrl = bookingUrl.orEmpty()
+        bookingUrl = bookingUrl.orEmpty(),
+        courts = courts.takeIf { it > 0 } ?: 4
     )
 }
 

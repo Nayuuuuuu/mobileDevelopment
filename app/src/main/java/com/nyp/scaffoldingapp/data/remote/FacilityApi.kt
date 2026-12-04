@@ -22,5 +22,6 @@ data class FacilityDto(
     val sports: List<String>? = null,
     val opensAt: String? = null,
     val closesAt: String? = null,
-    val bookingUrl: String? = null
+    val bookingUrl: String? = null,
+    val courts: Int = 0           // optional; the app uses 4 if missing
 )

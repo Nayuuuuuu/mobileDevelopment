@@ -56,6 +56,18 @@ class NearbyViewModel(application: Application) : AndroidViewModel(application) 
     private val _state = MutableStateFlow(NearbyUiState())
     val uiState: StateFlow<NearbyUiState> = _state.asStateFlow()
 
+    // Slots the user has booked this session (kept in memory, see Booking.kt for the key format)
+    private val _bookedKeys = MutableStateFlow<Set<String>>(emptySet())
+    val bookedKeys: StateFlow<Set<String>> = _bookedKeys.asStateFlow()
+
+    fun book(facilityId: Int, court: String, epochDay: Long, startMinutes: List<Int>) {
+        _bookedKeys.update { keys ->
+            keys + startMinutes.map { start -> bookingKey(facilityId, court, epochDay, start) }
+        }
+    }
+
+    fun facilityById(id: Int): Facility? = facilities.firstOrNull { it.id == id }
+
     private var locateJob: Job? = null
 
     init {

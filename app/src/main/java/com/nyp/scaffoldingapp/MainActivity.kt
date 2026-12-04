@@ -170,7 +170,10 @@ fun AppScaffold(
                         isLoggedIn = userId != null,
                         onLoginClick = onRequestSignIn
                     )
-                    Tab.NEARBY -> NearbyScreen()
+                    Tab.NEARBY -> NearbyScreen(
+                        isLoggedIn = userId != null,
+                        onLoginClick = onRequestSignIn
+                    )
                     Tab.PROGRESS -> ProgressScreen()
                     Tab.PROFILE -> ProfileScreen(
                         onLogin = onRequestSignIn,
