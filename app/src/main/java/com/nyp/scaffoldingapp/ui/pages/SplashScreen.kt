@@ -11,13 +11,12 @@ import com.nyp.scaffoldingapp.R
 import kotlinx.coroutines.delay
 
 @Composable
-fun SplashScreen(onFinished: (isLoggedIn: Boolean) -> Unit) {
+fun SplashScreen(isLoggedIn: Boolean, onFinished: (isLoggedIn: Boolean) -> Unit) {
     // Keeps the latest callback without restarting the effect below.
     val currentOnFinished by rememberUpdatedState(onFinished)
 
     LaunchedEffect(Unit) {
         delay(1500) // minimum time to show the logo
-        val isLoggedIn = false // TODO: replace with a real session check
         currentOnFinished(isLoggedIn)
     }
 

@@ -2,7 +2,6 @@ package com.nyp.scaffoldingapp.ui.pages
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -12,7 +11,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -20,39 +18,43 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.nyp.scaffoldingapp.models.FitnessGoal
+import com.nyp.scaffoldingapp.ui.components.GoalPicker
 import com.nyp.scaffoldingapp.ui.components.ValidatedTextField
 import com.nyp.scaffoldingapp.validation.Validators
 
 @Composable
 fun SignUpScreen(
-    onSignUp: (name: String, goal: FitnessGoal, email: String, password: String) -> Unit,
-    onBackToSignIn: () -> Unit,
-    errorMessage: String? = null   // e.g. "That email is already registered"
+    onSignUp: (name: String, goal: FitnessGoal, email: String, password: String, postalCode: String) -> Unit,
+    onBackToSignIn: () -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var confirmPassword by rememberSaveable { mutableStateOf("") }
+    var postalCode by rememberSaveable { mutableStateOf("") }
     var goal by rememberSaveable { mutableStateOf<FitnessGoal?>(null) }
 
     var nameTouched by rememberSaveable { mutableStateOf(false) }
     var emailTouched by rememberSaveable { mutableStateOf(false) }
     var passwordTouched by rememberSaveable { mutableStateOf(false) }
     var confirmTouched by rememberSaveable { mutableStateOf(false) }
+    var postalTouched by rememberSaveable { mutableStateOf(false) }
     var showPassword by rememberSaveable { mutableStateOf(false) }
 
     val nameError = Validators.nameError(name)
     val emailError = Validators.emailError(email)
     val passwordError = Validators.passwordError(password)
     val confirmError = Validators.confirmPasswordError(password, confirmPassword)
+    val postalError = Validators.postalCodeError(postalCode)
     val isFormValid = nameError == null && emailError == null &&
-            passwordError == null && confirmError == null && goal != null
+            passwordError == null && confirmError == null &&
+            postalError == null && goal != null
 
     val focusManager = LocalFocusManager.current
 
     fun submit() {
         val selectedGoal = goal ?: return
-        if (isFormValid) onSignUp(name.trim(), selectedGoal, email.trim(), password)
+        if (isFormValid) onSignUp(name.trim(), selectedGoal, email.trim(), password, postalCode)
     }
 
     Column(
@@ -129,6 +131,25 @@ fun SignUpScreen(
                 if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Next
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        // Optional: only checked if the user types something
+        ValidatedTextField(
+            value = postalCode,
+            onValueChange = {
+                postalCode = it.take(Validators.POSTAL_CODE_LENGTH)
+                postalTouched = true
+            },
+            label = "Postal code (optional)",
+            error = postalError,
+            showError = postalTouched,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
                 imeAction = ImeAction.Done
             ),
             keyboardActions = KeyboardActions(onDone = {
@@ -140,37 +161,7 @@ fun SignUpScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        Text(
-            text = "What's your main goal?",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.fillMaxWidth()
-        )
-        FitnessGoal.entries.forEach { option ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectable(
-                        selected = goal == option,
-                        onClick = { goal = option },
-                        role = Role.RadioButton
-                    )
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RadioButton(selected = goal == option, onClick = null)
-                Spacer(Modifier.width(8.dp))
-                Text(option.label)
-            }
-        }
-
-        if (errorMessage != null) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = errorMessage,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
+        GoalPicker(selected = goal, onSelected = { goal = it })
 
         Spacer(Modifier.height(24.dp))
 

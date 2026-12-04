@@ -4,6 +4,8 @@ import android.util.Patterns
 
 object Validators {
     const val MIN_PASSWORD_LENGTH = 6
+    const val MIN_NAME_LENGTH = 2
+    const val POSTAL_CODE_LENGTH = 6
 
     // Returns an error message, or null if the input is fine
     fun emailError(email: String): String? = when {
@@ -19,8 +21,6 @@ object Validators {
         else -> null
     }
 
-    const val MIN_NAME_LENGTH = 2
-
     fun nameError(name: String): String? = when {
         name.isBlank() -> "Name is required"
         name.trim().length < MIN_NAME_LENGTH -> "Name must be at least $MIN_NAME_LENGTH characters"
@@ -32,4 +32,19 @@ object Validators {
         confirm != password -> "Passwords don't match"
         else -> null
     }
+
+    // Optional: empty is fine, but anything typed must be exactly 6 digits
+    fun postalCodeError(code: String): String? = when {
+        code.isEmpty() -> null
+        !code.all { it in '0'..'9' } -> "Postal code can only contain numbers"
+        code.length != POSTAL_CODE_LENGTH -> "Postal code must be $POSTAL_CODE_LENGTH digits"
+        else -> null
+    }
+
+    // Used on Profile: leaving the new password empty means "keep my current one"
+    fun optionalPasswordError(password: String): String? =
+        if (password.isEmpty()) null else passwordError(password)
+
+    fun optionalConfirmError(password: String, confirm: String): String? =
+        if (password.isEmpty()) null else confirmPasswordError(password, confirm)
 }
