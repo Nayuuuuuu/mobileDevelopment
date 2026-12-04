@@ -46,7 +46,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nyp.scaffoldingapp.ui.components.EmptyView
+import com.nyp.scaffoldingapp.ui.components.ErrorView
 import com.nyp.scaffoldingapp.ui.components.FacilityCard
+import com.nyp.scaffoldingapp.ui.components.LoadingView
 import com.nyp.scaffoldingapp.ui.nearby.NearbyViewModel
 import com.nyp.scaffoldingapp.ui.nearby.formatDistance
 
@@ -127,7 +129,11 @@ fun NearbyScreen(
                 onOpenNowChange = viewModel::onOpenNowChange
             )
 
-            if (state.items.isEmpty()) {
+            if (state.loadingFacilities) {
+                LoadingView("Loading facilities…", Modifier.weight(1f))
+            } else if (state.facilitiesError != null) {
+                ErrorView(state.facilitiesError!!, viewModel::loadFacilities, Modifier.weight(1f))
+            } else if (state.items.isEmpty()) {
                 EmptyView(
                     title = "No facilities found",
                     message = "No facilities match your filters.",
